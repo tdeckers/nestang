@@ -897,7 +897,6 @@ module Mapper28(
 	input        prg_write,   // prg write
 	input  [7:0] prg_din,     // prg data in
 	inout  [7:0] prg_dout_b,  // prg data out
-	output       prg_allow,
 	inout        prg_allow_b, // Enable access to memory for the specified operation.
 	input [13:0] chr_ain,     // chr address in
 	inout [21:0] chr_aout_b,  // chr address out

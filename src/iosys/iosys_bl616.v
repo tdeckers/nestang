@@ -43,7 +43,7 @@ module iosys_bl616 #(
     input      [1:0]  fdd_request,      // [1]: write, [0]: read
 
     // Keyboard interface
-    input reg  [7:0] kbd_data,
+    output reg  [7:0] kbd_data,
     output reg       kbd_data_valid,
     
     output reg [31:0] core_config,

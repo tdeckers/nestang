@@ -253,7 +253,7 @@ end
 // In the official tournament, 'C' was closed, and the others were open, so the counter had to reach $2800000.
 assign irq = (counter[29:25] == 5'b10100);
 
-always begin
+always @* begin
 	if (!prg_ain[15]) begin
 		// WRAM is always routed as usual.
 		prg_aout = mmc1_aout;

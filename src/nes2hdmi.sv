@@ -78,7 +78,7 @@ wire [15:0] mem_portB_addr;
 logic [5:0] mem_portB_rdata;
 
 // BRAM port A read/write
-always_ff @(posedge clk) begin
+always @(posedge clk) begin
     if (mem_portA_we) begin
         mem[mem_portA_addr] <= mem_portA_wdata;
     end
@@ -90,7 +90,7 @@ always_ff @(posedge clk_pixel) begin
 end
 
 initial begin
-    $readmemb("background.txt", mem);
+    $readmemb("src/assets/background.txt", mem);
 end
 
 
