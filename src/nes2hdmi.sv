@@ -110,7 +110,19 @@ always @(posedge clk) begin
     end
 end
 
-// audio stuff
+`ifdef MCU_PICORV32
+localparam AUDIO_RATE = 48000;
+wire clk_audio;
+wire [15:0] pcm;
+wire [15:0] audio_sample_word [1:0];
+nano_audio audio_out (
+    .clk(clk), .clk_pixel(clk_pixel), .resetn(resetn),
+    .sample(sample), .pcm(pcm), .tick(clk_audio)
+);
+assign audio_sample_word[0] = pcm;
+assign audio_sample_word[1] = pcm;
+
+`else
 //    localparam AUDIO_RATE=32000;        // weird only 32K sampling rate works
 //    localparam AUDIO_RATE=96000;
 localparam AUDIO_RATE=48000;
@@ -135,6 +147,8 @@ always @(posedge clk_pixel) begin       // crossing clock domain
     audio_sample_word0[1] <= sample;
     audio_sample_word[1] <= audio_sample_word0[1];
 end
+
+`endif
 
 //
 // Video
@@ -265,4 +279,58 @@ assign NES_PALETTE[52] = 24'hecaeec;  assign NES_PALETTE[53] = 24'hecaed4;  assi
 assign NES_PALETTE[56] = 24'hccd278;  assign NES_PALETTE[57] = 24'hb4de78;  assign NES_PALETTE[58] = 24'ha8e290;  assign NES_PALETTE[59] = 24'h98e2b4;
 assign NES_PALETTE[60] = 24'ha0d6e4;  assign NES_PALETTE[61] = 24'ha0a2a0;  assign NES_PALETTE[62] = 24'h000000;  assign NES_PALETTE[63] = 24'h000000;
 
+endmodule
+
+// Both clocks come from the same 27 MHz crystal. Average each complete
+// 48 kHz interval in the 21.6 MHz domain. The held word stays stable
+// for 450 source clocks, far longer than the toggle synchronizer delay.
+module nano_audio (
+    input wire clk, clk_pixel, resetn,
+    input wire [15:0] sample,
+    output logic [15:0] pcm,
+    output logic tick
+);
+    logic [15:0] registered_sample;
+    logic [24:0] sum;
+    logic [8:0] count;
+    logic [15:0] held;
+    logic ready;
+    wire [24:0] total = sum + {9'd0, registered_sample};
+    always_ff @(posedge clk) begin
+        if (!resetn) begin
+            registered_sample <= 0;
+            sum <= 0;
+            count <= 0;
+            held <= 0;
+            ready <= 0;
+        end else begin
+            registered_sample <= sample;
+            if (count == 449) begin
+                count <= 0;
+                sum <= 0;
+                // Divide by 512, leaving around 1 dB of headroom.
+                held <= total[24:9];
+                ready <= ~ready;
+            end else begin
+                count <= count + 1'b1;
+                sum <= total;
+            end
+        end
+    end
+
+    (* async_reg = "true" *) logic [1:0] sync;
+    logic seen;
+    always_ff @(posedge clk_pixel) begin
+        if (!resetn) begin
+            sync <= 0;
+            seen <= 0;
+            tick <= 0;
+            pcm <= 0;
+        end else begin
+            sync <= {sync[0],ready};
+            seen <= sync[1];
+            tick <= seen ^ sync[1];
+            if (seen != sync[1]) pcm <= held;
+        end
+    end
 endmodule

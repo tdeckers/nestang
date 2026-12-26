@@ -5,7 +5,8 @@ module serial_pad #(
     parameter integer TIMEOUT = CLOCK_HZ / 4
 ) (
     input wire clk, resetn, rx,
-    output reg [7:0] buttons
+    output reg [7:0] buttons,
+    output reg muted
 );
     wire [7:0] data;
     wire valid;
@@ -21,12 +22,16 @@ module serial_pad #(
 
     always @(posedge clk) begin
         if (!resetn) begin
+            muted <= 0;
             history <= 0;
             buttons <= 0;
             remaining <= 0;
         end else begin
             if (valid)
                 history <= {history[7:0], data};
+            // Mute stays latched across controller disconnects.
+            if (valid && history == 16'he24d && data[7:1] == 0)
+                muted <= data[0];
             if (valid && complete) begin
                 buttons <= {history[11:8], history[3:0]};
                 remaining <= TIMEOUT;

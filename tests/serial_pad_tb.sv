@@ -1,6 +1,7 @@
 module serial_pad_tb;
     reg clk = 0, resetn = 0, rx = 1;
     wire [7:0] buttons;
+    wire muted;
     always #1 clk = ~clk;
     serial_pad #(.TIMEOUT(16000)) dut (.*);
 
@@ -41,10 +42,19 @@ module serial_pad_tb;
         check(0);
         send('ha0); send('h58); send('hc8);
         check(8);
+        send('he2); send('h4d); send('h01);
+        check(8);
+        if (muted !== 1) $fatal(1, "mute failed");
+        repeat (16000) @(negedge clk);
+        check(0);
+        if (muted !== 1) $fatal(1, "disconnect cleared mute");
+        send('he2); send('h4d); send('h00);
+        check(0);
+        if (muted !== 0) $fatal(1, "unmute failed");
         resetn = 0;
         @(negedge clk);
         check(0);
-        $display("PASS: all 256 masks, corruption, resync, timeout and reset");
+        $display("PASS: all 256 masks, corruption, resync, timeout, mute and reset");
         $finish;
     end
 endmodule

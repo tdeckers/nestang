@@ -49,7 +49,13 @@ Use **Enter** for Start once the game is running.
 | X / Z | A / B |
 | Enter / Right Shift | Start / Select |
 | Right Shift + Right | Open the in-game menu |
+| M | Mute or unmute HDMI audio |
 | Esc | Close the sender |
+
+Add `--mute` to the launch command to start with sound off. Muting keeps
+the game running and persists if the sender disconnects. The sender sets
+the sound state again when it opens. The audio controls need a bitstream
+built with mute support.
 
 Physical controllers keep working. Inputs are combined with a bitwise OR.
 Losing focus sends a neutral state. After 250 ms without a valid update,
@@ -61,7 +67,8 @@ Use 115200 baud, 8N1, without flow control. Send the entire state at about
 120 Hz. Bits 0 to 7 are A, B, Select, Start, Up, Down, Left, Right.
 For high and low nibbles H and L, send three bytes
 `0xA0 | H`, `0x50 | L`, `0xC0 | (H ^ L)`. Right + A is `A8 51 C9`.
-Release all with `A0 50 C0`. The laptop can ignore the firmware debug output.
+Release all with `A0 50 C0`. Use `E2 4D 01` to mute and `E2 4D 00` to unmute.
+These commands leave button states and the input timeout unchanged. The laptop can ignore the firmware debug output.
 
 Run `tests/serial_pad.sh` with Python 3 and Icarus Verilog on PATH.
 It feeds the Python encoder's output through the UART at the Nano's clock rate.
@@ -71,3 +78,7 @@ For a Linux pseudo-terminal smoke test, run
 Run `tests/reset_phase.sh` with Verilator 5.055 and a C++ compiler to check
 CPU and PPU startup after varying the ROM loading time. Each of the 12
 possible divider phases must produce the same first two CPU cycles.
+
+Run `tests/hdmi_audio.sh` with Verilator and a C++ compiler to check 48 kHz
+sample timing, left and right channel data, HDMI clock regeneration and
+the transition to silence.

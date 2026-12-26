@@ -114,6 +114,12 @@ reg reset_nes = 1;
 reg clkref;
 wire [5:0] color;
 wire [15:0] sample;
+`ifdef MCU_PICORV32
+wire audio_muted;
+wire [15:0] hdmi_sample = (audio_muted || reset_nes) ? 16'd0 : {1'b0, ~sample[15:1]};
+`else
+wire [15:0] hdmi_sample = sample >> 1;
+`endif
 wire [8:0] scanline;
 wire [8:0] cycle;
 wire [2:0] joypad_out;
@@ -382,7 +388,7 @@ wire [14:0] overlay_color;      // BGR5
 nes2hdmi u_hdmi (     // purple: RGB=440064 (010001000_00000000_01100100), BGR5=01100_00000_01000
     .clk(clk), .resetn(sys_resetn),
     .color(color), .cycle(cycle), 
-    .scanline(scanline), .sample(sample >> 1),
+    .scanline(scanline), .sample(hdmi_sample),
     .overlay(overlay), .overlay_x(overlay_x), .overlay_y(overlay_y),
     .overlay_color(overlay_color),
     .clk_pixel(hclk), .clk_5x_pixel(hclk5),
@@ -481,7 +487,7 @@ end
 
 // Player 1 reaches both the firmware menu and the NES shift register.
 wire [7:0] laptop_buttons;
-serial_pad laptop (.clk(clk), .resetn(sys_resetn), .rx(UART_RXD), .buttons(laptop_buttons));
+serial_pad laptop (.clk(clk), .resetn(sys_resetn), .rx(UART_RXD), .buttons(laptop_buttons), .muted(audio_muted));
 assign hid1 = {4'b0, laptop_buttons};
 assign hid2 = 0;
 
