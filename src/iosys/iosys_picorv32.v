@@ -45,7 +45,7 @@ module iosys_picorv32 #(
     output overlay,
     input [7:0] overlay_x,         // 720p
     input [7:0] overlay_y,
-    output [15:0] overlay_color,    // BGR5, [15] is opacity
+    output [14:0] overlay_color,    // BGR5
     input [11:0] joy1,              // joystick 1: (R L X A RT LT DN UP START SELECT Y B)
     input [11:0] joy2,              // joystick 2
 
@@ -95,6 +95,7 @@ reg flash_loaded;
 reg flash_loading;
 reg [20:0] flash_addr = {21{1'b1}};
 
+wire [20:0] next_addr = flash_addr + 1'b1;
 reg flash_start;
 wire [7:0] flash_dout;
 wire flash_out_strb;
@@ -109,7 +110,10 @@ wire spiflash_reg_wait;
 always @(posedge clk) begin
     if (~resetn) begin
         flash_loaded <= 0;
-        flash_addr = {21{1'b1}};
+        flash_addr <= {21{1'b1}};
+        flash_loading <= 0;
+        flash_start <= 0;
+        flash_wr <= 0;
     end else begin
         flash_start <= 0;
         flash_wr <= 0;
@@ -122,7 +126,6 @@ always @(posedge clk) begin
 
         if (flash_loading) begin
             if (flash_out_strb) begin
-                reg [20:0] next_addr = flash_addr + 1;
                 flash_addr <= next_addr;
                 flash_d <= flash_dout;
                 flash_wr <= 1;

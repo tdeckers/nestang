@@ -1,5 +1,7 @@
 # NESTang - NES for Sipeed Tang FPGA Boards 
 
+**Tang Nano 20K**  [Play from a laptop keyboard over USB-C](doc/serial-controller.md) with the optional `nano20k_serial` build.
+
 <p align="right">
   <a title="Releases" href="https://github.com/nand2mario/nestang/releases"><img src="https://img.shields.io/github/commits-since/nand2mario/nestang/latest.svg?longCache=true&style=flat-square&logo=git&logoColor=fff"></a>
 </p>

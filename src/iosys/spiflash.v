@@ -53,6 +53,7 @@ assign reg_wait = wait_buf & (reg_byte_we | reg_word_we);
 reg wait_buf = 1;
 reg reg_byte_we_r, reg_word_we_r;
 reg active, new_request;
+wire new_request_t = reg_byte_we && ~reg_byte_we_r || reg_word_we && ~reg_word_we_r;
 
 SPI_Master #(.CLKS_PER_HALF_BIT(CLK_DIV)) spi (
   .i_Clk(clk), .i_Rst_L(resetn),
@@ -63,10 +64,15 @@ SPI_Master #(.CLKS_PER_HALF_BIT(CLK_DIV)) spi (
 
 always @(posedge clk) begin
     if (~resetn) begin
+        new_request <= 0;
+        reg_byte_we_r <= 0;
+        reg_word_we_r <= 0;
+        spi_start <= 0;
+        dout_strb <= 0;
+        active <= 0;
         state <= 0;
         ncs_buf <= 1'b1;
     end else begin
-        reg new_request_t = reg_byte_we && ~reg_byte_we_r || reg_word_we && ~reg_word_we_r;
         reg_byte_we_r <= reg_byte_we;
         reg_word_we_r <= reg_word_we;
         if (new_request_t)

@@ -18,6 +18,24 @@ module nestang_top (
     input UART_RXD,
     output UART_TXD,
 
+`ifdef MCU_PICORV32
+    // MicroSD
+    output sd_clk,
+    inout  sd_cmd,      // MOSI
+    input  sd_dat0,     // MISO
+    output sd_dat1,     // 1
+    output sd_dat2,     // 1
+    output sd_dat3,     // 1
+
+    // SPI flash
+    output flash_spi_cs_n,          // chip select
+    input flash_spi_miso,           // master in slave out
+    output flash_spi_mosi,          // mster out slave in
+    output flash_spi_clk,           // spi clock
+    output flash_spi_wp_n,          // write protect
+    output flash_spi_hold_n,        // hold operations
+`endif
+
     // SDRAM - Tang SDRAM pmod 1.2 for primer 25k, on-chip 32-bit 8MB SDRAM for nano 20k
     output O_sdram_clk,
     output O_sdram_cke,
@@ -373,6 +391,125 @@ nes2hdmi u_hdmi (     // purple: RGB=440064 (010001000_00000000_01100100), BGR5=
 );
 
 
+`ifdef MCU_PICORV32
+// Standalone firmware uses the second SDRAM channel (bridge from v0.12).
+localparam RV_IDLE_REQ0 = 3'd0;
+localparam RV_WAIT0_REQ1 = 3'd1;
+localparam RV_DATA0 = 3'd2;
+localparam RV_WAIT1 = 3'd3;
+localparam RV_DATA1 = 3'd4;
+reg [2:0]   rvst;
+wire rv_write = rv_wstrb != 0;
+wire rv_new_req_t = rv_valid & ~rv_valid_r;
+
+always @(posedge clk) begin            // RV
+    if (~sys_resetn) begin
+        rvst <= RV_IDLE_REQ0;
+        rv_valid_r <= 0;
+        rv_new_req <= 0;
+        rv_req <= 0;
+        rv_ready <= 0;
+    end else begin
+
+        if (rv_new_req_t) rv_new_req <= 1;
+
+        rv_ready <= 0;
+        rv_valid_r <= rv_valid;
+
+        case (rvst)
+        RV_IDLE_REQ0: if (rv_new_req || rv_new_req_t) begin
+            rv_new_req <= 0;
+            rv_req <= ~rv_req;
+            if (rv_write && rv_wstrb[1:0] == 2'b0) begin
+                // shortcut for only writing the upper word
+                rv_word <= 1;
+                rv_ds <= rv_wstrb[3:2];
+                rvst <= RV_WAIT1;
+            end else begin
+                rv_word <= 0;
+                if (rv_write)
+                    rv_ds <= rv_wstrb[1:0];
+                else
+                    rv_ds <= 2'b11;
+                rvst <= RV_WAIT0_REQ1;
+            end
+        end
+
+        RV_WAIT0_REQ1: begin
+            if (rv_req == rv_req_ack) begin
+                rv_req <= ~rv_req;      // request 1
+                rv_word <= 1;
+                if (rv_write) begin
+                    rvst <= RV_WAIT1;
+                    if (rv_wstrb[3:2] == 2'b0) begin
+                        // shortcut for only writing the lower word
+                        rv_req <= rv_req;
+                        rv_ready <= 1;
+                        rvst <= RV_IDLE_REQ0;
+                    end
+                    rv_ds <= rv_wstrb[3:2];
+                end else begin
+                    rv_ds <= 2'b11;
+                    rvst <= RV_DATA0;
+                end
+            end
+        end
+
+        RV_DATA0: begin
+            rv_dout0 <= rv_dout;
+            rvst <= RV_WAIT1;
+        end
+
+        RV_WAIT1:
+            if (rv_req == rv_req_ack) begin
+                if (rv_write)  begin
+                    rv_ready <= 1;
+                    rvst <= RV_IDLE_REQ0;
+                end else
+                    rvst <= RV_DATA1;
+            end
+
+        RV_DATA1: begin
+            rv_ready <= 1;
+            rvst <= RV_IDLE_REQ0;
+        end
+
+        default:;
+        endcase
+    end
+end
+
+// Player 1 reaches both the firmware menu and the NES shift register.
+wire [7:0] laptop_buttons;
+serial_pad laptop (.clk(clk), .resetn(sys_resetn), .rx(UART_RXD), .buttons(laptop_buttons));
+assign hid1 = {4'b0, laptop_buttons};
+assign hid2 = 0;
+
+iosys_picorv32 #(.FREQ(21_600_000), .COLOR_LOGO(15'b01100_00000_01000), .CORE_ID(1) )     // purple nestang logo
+    iosys (
+    .clk(clk), .hclk(hclk), .resetn(sys_resetn),
+
+    .overlay(overlay), .overlay_x(overlay_x), .overlay_y(overlay_y),
+    .overlay_color(overlay_color),
+    .joy1(joy1), .joy2(joy2),
+
+    .rom_loading(loading), .rom_do(loader_do), .rom_do_valid(loader_do_valid),
+    .ram_busy(sdram_busy),
+
+    .rv_valid(rv_valid), .rv_ready(rv_ready), .rv_addr(rv_addr),
+    .rv_wdata(rv_wdata), .rv_wstrb(rv_wstrb), .rv_rdata(rv_rdata),
+
+    .flash_spi_cs_n(flash_spi_cs_n), .flash_spi_miso(flash_spi_miso),
+    .flash_spi_mosi(flash_spi_mosi), .flash_spi_clk(flash_spi_clk),
+    .flash_spi_wp_n(flash_spi_wp_n), .flash_spi_hold_n(flash_spi_hold_n),
+
+    .uart_tx(UART_TXD), .uart_rx(1'b1),
+
+    .sd_clk(sd_clk), .sd_cmd(sd_cmd), .sd_dat0(sd_dat0), .sd_dat1(sd_dat1),
+    .sd_dat2(sd_dat2), .sd_dat3(sd_dat3)
+);
+
+`else
 // Connect to BL616 companion MCU for sys module for menu, rom loading...
 iosys_bl616 #(.COLOR_LOGO(15'b01100_00000_01000), .FREQ(21_492_000), .CORE_ID(1) )     // purple nestang logo
     sys_inst (
@@ -385,6 +522,8 @@ iosys_bl616 #(.COLOR_LOGO(15'b01100_00000_01000), .FREQ(21_492_000), .CORE_ID(1)
 
     .rom_loading(loading), .rom_do(loader_do), .rom_do_valid(loader_do_valid)
 );
+
+`endif
 
 // Controller input
 `ifdef CONTROLLER_SNES

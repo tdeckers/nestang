@@ -1,6 +1,6 @@
 if {$argc == 0} {
     puts "Usage: $argv0 <device> <controller>"
-    puts "          device: nano20k, primer25k, mega60k, mega138k, console60k, console138k"
+    puts "          device: nano20k, nano20k_serial, primer25k, mega60k, mega138k, console60k, console138k"
     puts "      controller: snes, ds2"
     puts "Note: nano20k supports both controllers simultaneously, so build with just: gw_sh build.tcl nano20k"
     exit 1
@@ -14,10 +14,26 @@ if {$argc == 2} {
 }
 
 # process $dev and $controller
-if {$dev eq "nano20k"} {
+set serial [expr {$dev eq "nano20k_serial"}]
+if {$dev eq "nano20k" || $serial} {
     set_device GW2AR-LV18QN88C8/I7 -device_version C
     add_file src/boards/nano20k.v
-    add_file -type cst "src/boards/nano20k.cst"
+    if {$serial} {
+        # Enable the standalone SD and SPI flash pins in the shared constraints.
+        file mkdir impl
+        set pins [open src/boards/nano20k.cst r]
+        set out [open impl/nano20k_serial.cst w]
+        while {[gets $pins line] >= 0} {
+            regsub {^// (IO_(LOC|PORT) "(flash_spi_|sd_))} $line {\1} line
+            puts $out $line
+        }
+        close $pins
+        close $out
+        add_file -type cst impl/nano20k_serial.cst
+        set_option -verilog_define {NANO=1}
+    } else {
+        add_file -type cst "src/boards/nano20k.cst"
+    }
     add_file -type verilog "src/pllr/gowin_pll_hdmi.v"
     add_file -type verilog "src/pllr/gowin_pll_nes.v"
     add_file -type sdc "src/boards/nano20k.sdc"
@@ -110,7 +126,14 @@ if {$dev eq "nano20k"} {
     error "Unknown device $dev"
 }
 
-add_file -type verilog "src/iosys/iosys_bl616.v"
+if {$serial} {
+    foreach module {iosys_picorv32 picorv32 simplespimaster simpleuart spi_master spiflash} {
+        add_file -type verilog "src/iosys/${module}.v"
+    }
+    add_file -type verilog "src/serial_pad.sv"
+} else {
+    add_file -type verilog "src/iosys/iosys_bl616.v"
+}
 add_file -type verilog "src/iosys/gowin_dpb_menu.v"
 add_file -type verilog "src/iosys/textdisp.v"
 add_file -type verilog "src/iosys/uart_fixed.v"

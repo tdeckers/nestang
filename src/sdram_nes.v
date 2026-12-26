@@ -186,6 +186,7 @@ end
 //
 always @(posedge clk) begin
     if (~resetn) begin
+        rv_req_ack <= 0;
         busy <= 1'b1;
         dq_oen <= 1;
         SDRAM_DQM <= {DQM_SIZE{1'b1}};
