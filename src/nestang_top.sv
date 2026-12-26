@@ -594,8 +594,9 @@ always @(posedge clk) begin
         joypad_bits2 <= {1'b1, joypad_bits2[7:1]};
     last_joypad_clock <= joypad_clock;
 end
-assign joypad1_data[0] = joypad_bits[0];
-assign joypad2_data[0] = joypad_bits2[0];
+// A standard NES pad drives bit zero. No expansion device is attached.
+assign joypad1_data = {4'b0, joypad_bits[0]};
+assign joypad2_data = {4'b0, joypad_bits2[0]};
 
 `endif
 

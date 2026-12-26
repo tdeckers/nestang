@@ -40,6 +40,8 @@ On Windows, use `py -m pip install pygame pyserial` and
 If USB is attached to WSL, run the sender there or return the device to Windows first.
 
 Keep the keyboard window focused. The picture stays on HDMI.
+Press **X** to confirm a menu choice or load the highlighted game.
+Use **Enter** for Start once the game is running.
 
 | Laptop | Player one |
 | --- | --- |
@@ -65,3 +67,7 @@ Run `tests/serial_pad.sh` with Python 3 and Icarus Verilog on PATH.
 It feeds the Python encoder's output through the UART at the Nano's clock rate.
 For a Linux pseudo-terminal smoke test, run
 `python3 -m unittest discover -s tests` with Python 3.11+, pygame and pyserial.
+
+Run `tests/reset_phase.sh` with Verilator 5.055 and a C++ compiler to check
+CPU and PPU startup after varying the ROM loading time. Each of the 12
+possible divider phases must produce the same first two CPU cycles.

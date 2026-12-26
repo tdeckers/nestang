@@ -242,9 +242,13 @@ always @(posedge clk) begin
 	else if (cpu_ce) 
 		odd_or_even <= ~odd_or_even;
 
-	// Realign if the system type changes.
+	// The loader restarts the SDRAM clock reference at the end of each ROM.
+	// Hold both dividers in phase until reset releases, regardless of load time.
 	last_sys_type <= sys_type;
-	if (last_sys_type != sys_type) begin
+	if (reset) begin
+		ppu_tick <= 0;
+		freeze_clocks <= 0;
+		faux_pixel_cnt <= 0;
 		div_cpu <= 5'd1;
 		div_ppu <= 3'd1;
 		div_sys <= 0;
@@ -497,8 +501,9 @@ cart_top multi_mapper (
 	.diskside          (diskside)
 );
 
-wire genie_ovr;
-wire [7:0] genie_data;
+// No cheat module is connected. Always read the ordinary CPU data bus.
+wire genie_ovr = 1'b0;
+wire [7:0] genie_data = 8'd0;
 /*
 CODES codes (
 	.clk        (clk),
